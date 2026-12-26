@@ -1,0 +1,49 @@
+{
+  "slug": "jeju",
+  "name": "제주",
+  "en": "JEJU",
+  "tag": "일출봉의 첫 햇살부터 우도의 등불까지",
+  "places": [
+    {
+      "name": "성산일출봉",
+      "en": "Seongsan Ilchulbong",
+      "theme": "mountain",
+      "model": "crater",
+      "time": "morning",
+      "item": "해돋이 배지",
+      "fact": "성산일출봉 정상에 서면 발아래 넓은 분화구 너머로 동쪽 바다가 펼쳐져요.",
+      "question": "성산일출봉 정상에서 내려다보이는 커다란 그릇 모양의 지형은 무엇일까요?",
+      "answers": ["갯벌", "분화구", "모래언덕"],
+      "correct": 1
+    },
+    {
+      "name": "정방폭포",
+      "en": "Jeongbang Falls",
+      "theme": "beach",
+      "model": "falls",
+      "time": "dusk",
+      "item": "물보라 엽서",
+      "fact": "정방폭포에서는 절벽을 타고 쏟아진 물줄기가 곧장 바다와 만나요.",
+      "question": "정방폭포 아래에서 하얀 물보라를 받아 주는 곳은 어디일까요?",
+      "answers": ["산속 연못", "강 상류", "바다"],
+      "correct": 2
+    },
+    {
+      "name": "우도등대",
+      "en": "Udo Lighthouse",
+      "theme": "island",
+      "model": "lighthouse",
+      "time": "night",
+      "item": "등대 모형",
+      "fact": "제주에서 가장 동쪽에 있는 우도등대는 커다란 등불을 돌려 밤바다에 빛을 보내요.",
+      "question": "우도등대가 있는 쪽은 제주의 어느 방향일까요?",
+      "answers": ["동쪽", "서쪽", "남쪽"],
+      "correct": 0
+    }
+  ],
+  "sources": [
+    "https://www.visitjeju.net/u/33S",
+    "https://visitjeju.net/kr/detail/view?contentsid=CONT_000000000500531",
+    "https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_000000000020565"
+  ]
+}
