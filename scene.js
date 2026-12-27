@@ -30,6 +30,9 @@ function curve(z){
 }
 function heightAt(z){
  const s=clamp3((z-10)/trailLength,0,1)
+ // Raise the trail itself to a rim lookout. The original height samples
+ // contribute the local variation, including the grade between the gems.
+ if(site?.model==='crater'&&trail9)return .29+.68*trail9(s)+.32*climb*(1-Math.cos(s*pi))*.5+12.4*(1-s*s*(3-2*s))
  if(trail9&&valley&&!waterway)return .29+.68*trail9(s)+.32*climb*(1-Math.cos(s*pi))*.5
  return .29+climb*(1-Math.cos(s*pi))*.5+Math.min(1,Math.abs(climb))*.23*Math.sin(s*3*pi)**2
 }
@@ -39,7 +42,10 @@ function reserved23(x,z,extra=0){
 }
 function rolling(x,z){
  if(reserved23(x,z,1.8))return heightAt(z)-.29
- if(site.model==="crater"&&z<18)return Math.min(0,(z-12.5)*.54-Math.max(0,Math.abs(x)-3)*.57)
+ if(site.model==="crater"&&z<18){
+  const edge=Math.max(0,Math.abs(x-curve(z))-3.47)
+  return heightAt(z)-.14-Math.max(0,11.85-z)*1.42-edge*clamp3((18-z)*.09,0,.69)
+ }
  const d=Math.max(0,Math.abs(x-curve(z))-3.1),p=clamp3(d*.15,0,1)
  const m=valley?1:.26
  return heightAt(z)-.14+p*(m*(.17*d+Math.sin(x*.42+z*.19)*1.1+Math.cos(z*.32-x*.17)*1.38+.21*Math.sin(z*1.15+x))+Math.sin(z*.41+x)*.12)
@@ -114,12 +120,19 @@ function riverSurface(){
   for(const f of [.58,1.32,.53,.89])C.push(tint.r*f,tint.g*f,tint.b*f)
   I.push(b,b+1,b+3,b+3,b+1,b+2)
  }
- facets(P,C,I,true)
- for(let i=0;i<(gl?960:340);i++){
+ // Foam and rippled reflections are flat. Batch two tapered triangles per
+ // glint instead of instancing six-sided boxes, with no extra texture.
+ const count=gl?(budget.tier===0?520:960):340
+ for(let i=0;i<count;i++){
   const z=R()*73-12,x=(R()-.5)*70,shine=Math.abs(x-9+.12*z)<1+R()*3||night&&site.model==='bridge'&&Math.abs(x+10)<2.2
   if(z>11&&Math.abs(x-curve(z))<3.45)continue
-  box(shine?glow:night?0x365179:dusk?0xb19581:0x6caaad,x,-.42,z,.12+R()*1.45,.012,.025+R()*.07,null,true)
+  const w=.06+R()*.725,h=.016+R()*.038,q=P.length/3
+  P.push(x-w,-.411,z,x,-.408,z-h,x+w,-.409,z+h*.31,x,-.412,z+h)
+  tint.set(shine?glow:night?0x446b84:dusk?0xd5bca0:0x81bac2)
+  for(const f of [.52,1.26,.6,.92])C.push(f*tint.r,f*tint.g,f*tint.b)
+  I.push(q,q+1,q+2,q+2,q+3,q)
  }
+ facets(P,C,I,true)
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
@@ -142,7 +155,7 @@ function hikingPath(){
   I.push(q,q+1,q+2,q,q+2,q+3)
  }
  for(let n=0;n<rows;n++){
-  const z=10.5+n*course
+  const z=(site.model==="crater"?11.82:10.5)+n*course
   for(let k=0;k<tiles;k++){
    const a=6.8/tiles
    const tint=wood?pick([0xa27a58,0x976e52,0xb18a66,0xb0865e]):valley?pick([0xaa9881,0xb09b7f,0xb5a388]):pick([0xb7b1a6,0xbab4ad,0xb1aba0])
@@ -158,9 +171,9 @@ function hikingPath(){
   }
  }
 
- grid3(1,rows,(k,n)=>{const z=10.5+course*n;return [curve(z)+(k?3.42:-3.42),heightAt(z)-.026,z,wood?0x574636:0x77736d]})
+ grid3(1,rows,(k,n)=>{const z=(site.model==="crater"?11.82:10.5)+course*n;return [curve(z)+(k?3.42:-3.42),heightAt(z)-.026,z,wood?0x574636:0x77736d]})
  for(let k=0;k<=trailLength+16;k++){
-  const z=k+10.5,h=heightAt(z),x=curve(z),dz=heightAt(z+1)-h,dx=curve(z+1)-x,yaw=Math.atan2(dx,1),span=Math.hypot(1,dx)
+  const z=k+(site.model==="crater"?11.82:10.5),h=heightAt(z),x=curve(z),dz=heightAt(z+1)-h,dx=curve(z+1)-x,yaw=Math.atan2(dx,1),span=Math.hypot(1,dx)
   for(let s of [-1,1]){
    if(sc.userData.decks24.some(b=>s===b.side&&Math.abs(z+.5-b.center)<2.48))continue
    const u=x+s*3.37,metal=0x343d40
@@ -434,51 +447,76 @@ function detail8(model){
   box(0x435d68,0,2.77,5.47,9.15,.14,2.27)
   for(let k=-2;k<=2;k++)box(0x8a9fa0,k*2.1,1.38,6.25,.093,2.76,.092)
  }
- if(model==='lighthouse'){
-  cyl(0x403f3c,0,13.9,0,.055,1.47,1,8)
-  ball(0xefd39d,0,14.61,0,.13,.13,.13)
-  for(let j=0;j<16;j++){
-   const a=j*pi/8
-   box(0x635750,Math.cos(a)*1.73,10.014,Math.sin(a)*1.73,.094,.59,.101,null,false,0,-a,.36)
-  }
-  for(let j=0;j<4;j++)box(0x524d41,-5.36+.87*j,1.27,1.51,.58,.86,.083)
+}
+// Shore H2 · gallery and lantern profiles drawn from each walk's field note.
+// All details use the region's own materials, no new network dependencies.
+function headlandH2(){
+ const {sin,cos,PI}=Math
+ const stone=0x53534d,iron=0x394c54
+ const white=0xf4efe2,trim=0xe4e1d5,base=1.22
+ const margin=base+8.1,lantern=margin+1.36
+ // Stratified rock, a low turf cap and foam at the waterline.
+ const contour=t=>1+.07*cos(t*5)+.053*sin(t*9)+.043*cos(t*23)
+ const radial=(i,j)=>{
+  const t=i*PI/32,k=j/9,r=contour(t)*(1-.24*k+.022*sin(j*7+2*t))
+  const y=-.82+(base+.82)*k+.12*sin(6*t)*k+.14*sin(t*8+j)*k
+  return [sin(t)*r*6.8,y,cos(t)*r*4.17,j===9?0x68734a:j%3===2?0x88806e:stone,.86+.13*sin(23*t+j)]
  }
- if(model==='bridge'&&D.slug==='busan'){
-  for(let k=-32;k<32;k++){
-   line(0xffefd0,[k,2.24,1.57],[k+.5,3.42,1.57],.078,true)
-   line(0xffefd0,[k+.5,3.42,1.57],[k+1,2.24,1.57],.078,true)
-   if(k%2===0){
-    box(0x6a787a,k,4.26,1.53,.043,1.6,.047)
-    box(0xfed295,k,5.07,1.53,.183,.11,.075,null,true)
-   }
-  }
-  for(let x of [-10,10]){
-   for(let j of [0,1]){
-    box(0xffefd5,x,7.31,1.89-j*3.64,.31,15.25,.38,null,true)
-    box(0xa7afae,x,14.02-j*1.06,0,.4,.44,4.01)
-   }
-   box(0xfff1ca,x,.24,0,1.02,1.09,5.01,null,true)
-   for(let j=0;j<57;j++)box(j%4?0xe9bf86:0xfff1ca,x+.86*Math.sin(j*17),-.393,1+.46*j,.54+.37*Math.cos(j),.013,.064,null,true)
+ grid3(64,9,radial,false,15).castShadow=true
+ grid3(64,2,(i,j)=>{
+  const [x,y,z]=radial(i,9),r=1-j*.5
+  return [x*r,y*r+base*(1-r),z*r,0x7c8348,.85+.12*sin(i)]
+ },false,1)
+ grid3(64,3,(i,j)=>{
+  const t=PI*i/32,[x,,z]=radial(i,0),r=.94+j*(.066+.034*sin(9*t))
+  return [x*r,-.33-.06*j+.13*sin(15*t),z*r,j===1?0xc1d1c7:0x548286,.65+.24*cos(t*7)]
+ },true)
+ // Revolved plaster shaft and flared collar with cylindrical texture coordinates.
+ const profile=[[-.28,2.16,.6],[.28,2.16,.93],[.43,2.07,1],[6.96,1.66,1],[7.16,1.87,.78],[7.52,1.86,.86],[7.88,2.34,.8],[8.1,2.31,1]]
+ const tower=grid3(32,profile.length-1,(i,j)=>{
+  const [y,r,f]=profile[j],a=i*PI/16
+  return [sin(a)*r,y+base,cos(a)*r,white,f]
+ },false,19)
+ tower.castShadow=true
+ const {uv,position}=tower.geometry.attributes
+ for(let i=0;i<uv.count;i++)uv.setXY(i,i%33/8,.37*position.getY(i))
+ cyl(trim,0,margin+.1,0,2.1,.23,1,24)
+ cyl(trim,0,margin+.56,0,1.83,.76,1,24)
+ cyl(iron,0,margin+.99,0,1.96,.13,1,24)
+ cyl(white,0,margin+1.09,0,1.03,.25,1,16)
+ cyl(night?0xffd78a:0x738a96,0,lantern+.32,0,.87,1.01,1,16,null,night)
+ ball(0xacb2ac,0,lantern+.85,0,.99,.74,.99)
+ cyl(iron,0,lantern+1.98,0,.032,.98,1,6)
+ for(let i=0;i<24;i++){
+  const a=i*PI/12
+  box(trim,2.01*sin(a),margin+.67,2.01*cos(a),.051,.94,.055)
+  if(i%3===0)box(iron,.89*sin(a),lantern+.34,.89*cos(a),.064,1.04,.073)
+  for(const h of [.52,1.13]){
+   const t=a+PI/24
+   box(trim,1.99*sin(t),margin+h,1.99*cos(t),.54,.056,.062,null,false,0,t)
   }
  }
- if(model==='lighthouse'){
-  for(let j=0;j<12;j++){
-   const a=j*Math.PI/6
-   box(0x333a42,Math.cos(a)*1.26,11.36,Math.sin(a)*1.26,.065,2,.078)
-  }
-  for(let j=2;j<=8;j+=2.6){
-   box(0xeaddc6,0,j-.53,2.25-.075*j,.66,.108,.235)
-   box(0xa79c86,0,j,2.329-.075*j,.03,1,.03)
-  }
+ for(let i=0;i<16;i++){
+  const a=i*PI/8
+  box(white,1.89*sin(a),margin-.51,1.89*cos(a),.19,.59,.38,null,false,0,a)
+ }
+ for(let row=0;row<3;row++)for(let k=-9;k<=9;k++){
+  const x=(k+.37*(row%2))*.52
+  box((k+row)%2?0x504d47:0x6c665d,x,base+.115+row*.205,3.19-.056*x*x,.511,.21,.39,null,false,0,.102*x)
+ }
+ for(let j=0;j<16;j++){
+  const t=j*2.4,d=contour(t)
+  ball(j%2?0x626050:0x424544,6.61*d*sin(t),-.42,4.23*d*cos(t),.69+.26*sin(j),.63+.31*cos(j),.71)
  }
 }
+
 // Silhouettes and materials interpreted from the bundled field photographs.
 // Coordinates and viewing angles are compressed to fit the walking stage.
 function study8(model){
  const {sin,cos,abs,PI}=Math
  if(model==='crater'){
   // Wind-scoured sea cliff and a continuous, sunken grass bowl.
-  const n=gl?154:80
+  const n=gl&&budget.tier>0?154:80
   const ring=(k,t)=>{
    const a=2*PI*k/n
    const serration=.035*sin(7*a)+.023*cos(11*a)+.012*sin(31*a)
@@ -491,7 +529,7 @@ function study8(model){
   grid3(n,8,(k,j)=>{
    const [x,y,z]=ring(k,1),t=1-j/8
    const a=2*PI*k/n,flute=sin(14*a+t*1.5)*.19+.11*cos(27*a+t)
-   const basin=7.35+(y-7.35)*t**2.43+t*(1-t)*flute*2
+   const basin=6.7+(y-6.7)*t**2.43+t*(1-t)*flute*2
    const sunrise=.84+(.29*cos(a+.2)+.16*sin(6*a+t)+flute)*t+.21*sin(6*t+2*cos(a))*t
    return [x*t,basin,z*t,j===0?0x848745:j<3?0x7a913b:j<6?0x617f39:0x749547,
     .68+t*(sunrise-.57)]
@@ -533,36 +571,84 @@ function tuff9(n,ring){
  },false,15)
 }
 
+// A folded cliff face with a damp channel under the lip. Separate stream
+// strips widen on descent and meet the spray ring on the sea surface.
+function jeongbangH2(){
+ const {sin,cos,abs}=Math
+ const W=gl&&budget.tier>0?112:64
+ const ledge=x=>11.13+.49*sin(x*.67)+.43*sin(x*2.2)+.21*cos(7*x)-.63*Math.exp(-x*x)
+ const rock=(k,j)=>{
+  const u=(k/W-.5)*37,t=j/20,x=u+.27*sin(t*4+u*.7)
+  const fold=.64*sin(u*1.87+t*1.21)+.42*cos(3.65*u+t*2)+.21*sin(9*u+3*t)
+  const wet=Math.exp(-.39*x*x)
+  const step=.39*cos(t*19+.37*u)+.22*sin(6.8*t-1.2*u)
+  const z=1.33+fold+step-.92*wet+1.18*(1-t)**3
+  const y=-.91+(ledge(u)+.91)*t+.18*sin(5*u+7*t)*t*(1-t)
+  return [x,y,z,j===20?0x526236:j>16&&fold>.27?0x56633f:0x857e73,
+    (.78+.2*fold+.14*step+.13*cos(u*13+t*22))*(1-.68*wet)]
+ }
+ grid3(W,20,rock,false,15).castShadow=true
+ grid3(W,3,(k,j)=>{
+  const [x,y,z]=rock(k,20)
+  return [x,y+.35*j,z-2*j,0x566432,.84+.18*sin(5*x+j)]
+ },false,1)
+ for(let i=0;i<52;i++){
+  const x=sin(i*2.4)*16.5
+  ball(i%3?0x475934:0x607336,x,ledge(x)-.15,.6+sin(i),1.03,.5+.36*cos(i),1.15)
+  if(abs(x)>2.4)ball(i%2?0x4a4c4a:0x686459,x,-.21+.25*cos(i),3.56+1.31*sin(i*17),.72+.4*sin(i),.49+.52*abs(cos(i)),.88)
+ }
+ const P=[],I=[],C=[],tint=new T.Color()
+ const strands=gl&&budget.tier>0?32:20
+ for(let i=0;i<strands;i++){
+  const u=i/(strands-1)-.5,off=P.length/3
+  for(let j=0;j<=18;j++){
+   const t=j/18,a=sin(i*3.63+j*.65)
+   const x=.38+u*(1.26+t*t*1.01)+.083*sin(3*t+i*.4)+.047*a
+   const z=1.93+1.96*Math.sqrt(t)+.21*sin(3*i)+.13*a
+   const y=11.21-11.59*t+.09*cos(i*2.4)
+   const w=(.96+.32*sin(i*6.31+j*.91)+1.08*t)/strands
+   tint.set(i%4?0xe4f2ef:0xb0ced3).multiplyScalar(.77+.18*a+.03*cos(i*12))
+   P.push(x-w,y,z,x+w,y,z+.018)
+   C.push(tint.r*.67,tint.g*.72,tint.b*.79,tint.r,tint.g,tint.b)
+   const id=off+j*2
+   if(j)I.push(id-2,id-1,id,id,id-1,id+1)
+  }
+ }
+ // One reusable mesh. Only the horizontal positions of the stream move.
+ const flow=facets(P,C,I,true)
+ delete flow.userData.surface // Keep the animated stream out of static ground merging.
+ flow.geometry.boundingSphere.radius+=.1
+ sc.userData.cascadeH2={flow,origin:flow.geometry.attributes.position.array.slice(),still:false}
+ for(let j=0;j<34;j++){
+  const a=j*2.4,r=.28+.89*abs(sin(j))
+  ball(j%3?0xb9d7d3:0xe5ede7,.29+1.34*sin(a)*r,-.34+.27*abs(cos(j)),4.05+r*cos(a),.46,.23+.15*sin(j*13),.45,null,true)
+ }
+ grid3(48,5,(i,j)=>{
+  const a=i*pi/24,r=.33+.49*j+.19*sin(17*a+j)
+  return [.31+1.33*r*sin(a),-.318-.048*j+.067*cos(16*a),4.1+r*cos(a),j<2?0xc0d6cb:0x6fa7a5,.74+.25*cos(9*a+j)]
+ },true)
+}
+function cascadeFrameH2(time){
+ const stream=sc.userData.cascadeH2
+ if(!stream||stream.still&&steady22)return
+ const p=stream.flow.geometry.attributes.position,base=stream.origin
+ for(let i=0;i<p.count;i+=2){
+  const q=i*3,t=1-base[q+1]/11.3
+  const drift=steady22?0:.073*t*Math.sin(21*t-4.6*time+base[q]*3.2)
+  p.array[q]=base[q]+drift
+  p.array[q+3]=base[q+3]+drift
+ }
+ p.needsUpdate=true
+ stream.still=steady22
+}
+
 function destination(p){
  const model=p.model
+ if(model==='lighthouse')return headlandH2()
  detail8(model)
  if(study8(model))return
- if(['rock','cliffs','falls','crater'].includes(model)){
-  if(model==='crater'){
-   grid3(120,9,(k,j)=>{
-    let a=pi*2*k/120,b=j<7?1-j*.047:1-(j-5)*.198
-    return [Math.cos(a)*19*b,.1+Math.min(j,7)*1.64+Math.sin(a*4)*.9+R()*.75,Math.sin(a)*9*b,j>6?0x82934c:0x756651,.74+R()*.36]
-   },false,15)
-   for(let j=0;j<43;j++){const a=j*.146;ball(0x73853e,Math.cos(a)*12.8,11.62+Math.sin(a*4)*.94,Math.sin(a)*6,1.75,1.1,1.69)}
-  }else{
-   const peaks=D.slug==='chungbuk'?3:D.slug==='chungnam'?2:model==='falls'?21:D.slug==='gwangju'?25:16
-   for(let j=0;j<peaks;j++){
-    const x=(j-(peaks-1)/2)*(peaks<4?7:peaks>18?1.55:2.5)
-    let h=peaks===3?(j===1?9:5):model==='falls'?12+R()*1.1:6+R()*6+Math.cos(x*.34)*2.1
-    const width=peaks>18?1.54:2.2+R()
-    sculptRock(x,-.97,0,width,h,3.05,pick(valley?[0xbab4a4,0xbeb8ac,0x918e84]:[0x645e58,0x655d53,0x756b5b]),D.slug==='gwangju'||model==='falls')
-    if(peaks===3&&j===1)shelter(x,h-1,0,.54)
-    if(peaks===2||model==='cliffs')fir(x,h-1.65,0,2.46)
-   }
-   if(model==='falls'){
-    for(let j=0;j<38;j++){
-     let x=(j-19)*.128,h=11.28+R()*.31
-     box(pick([0xc2d7d9,0xf8ece3,0xd7e4df,0xadced4]),x,h/2-.37,3.4,.155,h,.15,null,true,-.086)
-     ball(0xd2e4df,x,-.12,4.07,.8,.3+R()*.33,.8)
-    }
-   }
-  }
- }else if(model==='market')marketRow()
+ if(model==='falls')return jeongbangH2()
+ if(model==='market')marketRow()
  else if(model==='ship'){
   box(0x523e2c,0,1.21,0,14,2.18,4.9)
   for(let j=0;j<7;j++)box(0x865233,0,.46+.23*j,2.51,14,.17,.1)
@@ -579,12 +665,6 @@ function destination(p){
   }
   spin.push(blade)
  }else if(model!=='flowers')landmark(p,regionText8[D.slug][0])
- if(model==='lighthouse'){
-  for(let k=0;k<22;k++){let a=k*2*pi/22;cyl(0x414b51,Math.cos(a)*1.91,10.79,Math.sin(a)*1.91,.034,.85,1,6)}
-  cyl(0x414b51,0,11.21,0,2,.084,1,32)
-  cyl(0xffe5ac,0,11.51,0,1.26,.89,1,24,null,true)
-  for(let j=0;j<15;j++)sculptRock(R()*18-9,-1,R()*5-3,1.63,1.57,1.5,0x534d44)
- }
  if(model==='lake'||model==='pavilion'){
   grid3(12,8,(k,n)=>[k*1.5-9,.04-.035*(k-6)**2-.058*(n-4)**2,n*1.85-10,0x687647],false,1)
  }
@@ -750,6 +830,7 @@ function render(t,menu,shoot,x,z,moving){
  if(menu)return
  const f=innerWidth/innerHeight,wx=curve(z)+x,h=heightAt(z)
  spin.forEach(o=>o.rotation.z=t*.42)
+ cascadeFrameH2(t)
  const wave=sc.userData.water8?.map
  if(wave)wave.offset.set(steady22?0:.043*t,steady22?0:.018*t)
  coins.forEach((o,j)=>{o.rotation.y=t*1.8+j;o.position.y=heightAt(o.position.z)+1.11+.08*Math.sin(t*3+j);o.visible=!lensOpen&&!shoot&&!taken[j]})
@@ -761,11 +842,12 @@ function render(t,menu,shoot,x,z,moving){
  const bendAngle=Math.atan2(curve(z+2)-curve(z-2),4)
  const yaw=viewYaw+(shoot?Math.atan2(wx,z):bendAngle*.78)
  const grade=(heightAt(z-1.6)-heightAt(z+1.6))*.215+(heightAt(z-3.1)-heightAt(z+3.1))*.0503
- const aim=['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
+ const aim=site.model==='crater'?8.85:['market','lake','reeds','flowers','pavilion','hanok','field'].includes(site.model)?3:5.25
  const pitch=shoot?Math.atan2(aim-h-eye,Math.hypot(wx,z)):-.055+.62*Math.atan(grade)*Math.cos(viewYaw)
+ const rimTilt=!shoot&&site.model==='crater'?.22*clamp3((23-z)/10,0,1)*Math.cos(viewYaw):0
  cam.fov=(shoot?67:60)+Math.max(0,Math.min(1,(1.2-f)/.73))*10
  cam.position.set(wx+Math.cos(yaw)*drift,h+eye-(.009*Math.cos(walkPhase*2)+.0018*Math.sin(walkPhase*4))*gait,z-Math.sin(yaw)*drift)
- cam.rotation.set(clamp3(pitch+viewPitch,-1.25,1.32),yaw,0,'YXZ')
+ cam.rotation.set(clamp3(pitch-rimTilt+viewPitch,-1.25,1.32),yaw,0,'YXZ')
  cam.zoom=lensZoom;cam.aspect=f;cam.updateProjectionMatrix();cam.updateMatrixWorld()
  if(skyLayer){
   const orient=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
