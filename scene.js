@@ -84,14 +84,18 @@ function expeditionWalker(scene,swatch){
  function form(parent,col,x,y,z,profile,n=gl?16:9){
   const sewn=[coat,pack,trousers,leather,hat].includes(col)
   const cloth=sewn&&col!==leather
-  if(cloth&&gl)n=Math.max(n,21)
+  // Use fewer subdivisions on fingers and narrow straps. Preserve hat silhouette.
+  if(cloth&&gl)n=Math.max(n,budget.tier===2?21:16)
+  if(!cloth&&n<=16&&profile.length===5)n=gl?10:6
+  if(col===sole&&!gl)n=10
   if(cloth&&profile.length>=5){
    const rings=[]
    profile.forEach((r,i)=>{
     if(i&&r[0]-profile[i-1][0]>.074){
      const p=profile[i-1]
-     for(let k=1;k<=3;k++){
-      const t=k/4
+     const divisions=gl?(budget.tier===2?4:3):2
+     for(let k=1;k<divisions;k++){
+      const t=k/divisions
       rings.push([0,1,2,3].map(j=>((p[j]||0)*(1-t)+(r[j]||0)*t)))
      }
     }
@@ -225,34 +229,76 @@ function expeditionWalker(scene,swatch){
   }
   for(let f=-1;f<=1;f++)bar(chest,0x344444,.162+f*.028,.184,.211,.008,.103,.011)
  }
+ // A woven chevron, reflective sleeve panels and the elastic pocket cords
+ // share existing accessory batches. Keep the low cost renderer lightweight.
+ for(const s of [-1,1]){
+  bar(chest,0xe2ad56,s*.041,.403,.305,.095,.016,.014).rotation.z=s*.41
+  bar(chest,0xf1dcb9,s*.043,.434,.302,.096,.012,.013).rotation.z=s*.41
+  bar(chest,0x1d2d32,s*.005,.176,.305,.177,.009,.009).rotation.z=s*.55
+  if(gl){
+   for(const h of [.146,.207])bar(chest,0xb7a477,s*.082,h,.303,.021,.018,.011)
+   bar(chest,0xd9b77d,s*.075,.053,.287,.122,.008,.01)
+  }
+ }
+ for(const {arm} of rig)form(arm,0xe3d7bc,0,-.16,0,[[0,.085,.094],[.01,.084,.093]],10)
  const castFootprint=travellingShadow(root,body,chest,headNode,rig)
  root.userData.colorize=colors=>parts.forEach(([m,k])=>m.color.set(colors[k]).multiplyScalar(m.userData.bound?1.93:1))
+ // stance21, forward is -Z. During support the heel, sole and toe pivot
+ // at the travelled distance. Swing is a Hermite return with matched velocity.
+ const hip=new T.Vector3(),rotation=new T.Quaternion(),local=new T.Quaternion()
+ const axes=new T.Euler(0,0,0,'ZXY'),tau=2*Math.PI
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
  root.userData.stride=(phase,motion,slope=0)=>{
-  const sn=Math.sin(phase),cs=Math.cos(phase)
-  // The load transfers over the supporting foot. Project both heel and
-  // toe against the grade, and shorten the step when climbing.
-  const grade=Math.atan(slope),step=motion*Math.max(.21,.343-.42*Math.abs(grade))
-  const stride=step*sn
-  const roll=-.031*cs*motion
-  const rest=.922-.044*sn*sn*motion
-  const back=Math.sqrt(.835**2-stride**2)+.102-Math.abs(slope*stride)
-  body.position.set(-.034*cs*motion,Math.min(rest,back),0)
-  body.rotation.y=.115*sn*motion;body.rotation.z=roll
-  chest.rotation.y=-.219*sn*motion
-  chest.rotation.z=.061*cs*motion;chest.rotation.x=-.054-(.051+.29*grade)*motion
-  headNode.rotation.y=.083*sn*motion;headNode.rotation.x=.057+(.028+.21*grade)*motion
-  headNode.rotation.z=-.021*cs*motion
-  for(const {s,thigh,shin,boot,arm,fore} of rig){
-   const turn=s*sn*motion,sw=Math.max(0,cs*s)*motion
-   const pitch=.24*turn**3-.26*sw,start=pitch<0?.203:.083
-   const clearance=.102*Math.cos(pitch)+start*Math.abs(Math.sin(pitch))
-   const reach=stride*s,high=body.position.y+s*.097*roll-clearance-sw*sw*.116-reach*slope
-   const bend=Math.acos(Math.max(-1,Math.min(1,(high*high+reach*reach-.429**2-.409**2)/(2*.429*.409))))
-   thigh.rotation.x=Math.atan2(reach,high)+Math.atan2(.409*Math.sin(bend),.429+.409*Math.cos(bend))
-   shin.rotation.x=-bend;boot.rotation.x=-thigh.rotation.x+bend+grade+pitch
-   arm.rotation.x=-.355*turn-.085+.04*cs*s*motion
-   fore.rotation.x=.245+motion*(.215+.17*grade)-.13*turn
-   fore.rotation.y=-s*(.17+.08*sw)
+  const sn=Math.sin(phase),cs=Math.cos(phase),tilt=Math.atan(slope)
+  const distance=.385*motion/(1+.5*Math.min(.25,Math.abs(slope)))
+  const drift=.031*cs*motion
+  body.position.x=-drift
+  body.rotation.set(0,.115*sn*motion,-drift)
+  chest.rotation.y=-.207*sn*motion+.022*cs*motion
+  chest.rotation.z=1.78*drift
+  chest.rotation.x=-.054-(.055+.34*tilt+.011*Math.sin(2*phase))*motion
+  headNode.rotation.y=(.075*sn-.023*cs)*motion
+  headNode.rotation.x=.057+(.028+.25*tilt+.008*Math.sin(2*phase-.33))*motion
+  headNode.rotation.z=-.71*drift
+  // Ease into each extension limit without snapping a knee straight.
+  const heel=.21+Math.min(.21,Math.max(0,-tilt)*.85)
+  let pelvis=.926-motion*(.012+.047*sn*sn+Math.min(.024,Math.max(0,-tilt)*.10))
+  for(const leg of rig){
+   const u=phase/tau+(leg.s>0?.75:.25),t=2*(u-Math.floor(u))
+   const swing=t>1,tick=t-1
+   const stride=swing?-1+2*tick*(tick*(6-4*tick)-1):1-2*t
+   const pitch=motion*(swing?-.42+(.42+heel)*ease(tick/.88):heel*(1-ease(t/.23))-.42*ease((t-.63)/.37))
+   const h=Math.sin(pitch),c=Math.cos(pitch),pivot=pitch>0?.083:-.203
+   const front=distance*stride+pivot*(c-1)-.10*h
+   const air=swing?Math.sin(Math.PI*tick)**2*motion*(.095+Math.max(0,tilt)*.16):0
+   // Include tread depth when the sole is flat, heel rim at heel strike.
+   const clearance=Math.max(.10*c+pivot*h,.106*c+(pitch>0?.041:-.179)*h)/Math.cos(tilt)
+   hip.copy(leg.thigh.position).applyQuaternion(body.quaternion)
+   leg.up=front*slope+clearance+air-hip.y
+   leg.reach=front+hip.z
+   leg.side=leg.s*.093-hip.x-body.position.x
+   leg.angle=pitch+tilt
+   const limit=leg.up+Math.sqrt(Math.max(0,.836**2-leg.reach**2-leg.side**2))
+   const overlap=Math.max(0,.025-Math.abs(limit-pelvis))
+   pelvis=Math.min(pelvis,limit)-overlap*overlap/.1
+  }
+  body.position.y=pelvis
+  local.copy(body.quaternion).invert()
+  for(const leg of rig){
+   const {s,thigh,shin,boot,arm,fore,side,reach}=leg,down=pelvis-leg.up
+   const vertical=Math.hypot(down,side)
+   const bend=Math.acos(Math.max(-1,Math.min(1,(vertical**2+reach**2-.429**2-.409**2)/(2*.429*.409))))
+   const lift=Math.atan2(reach,vertical)+Math.atan2(.409*Math.sin(bend),.429+.409*Math.cos(bend))
+   rotation.setFromEuler(axes.set(lift,0,Math.atan2(side,down)))
+   thigh.quaternion.multiplyQuaternions(local,rotation)
+   shin.rotation.x=-bend
+   rotation.multiply(shin.quaternion).invert()
+   boot.quaternion.setFromEuler(axes.set(leg.angle,0,0)).premultiply(rotation)
+   const turn=s*sn*motion
+   arm.rotation.x=-.355*turn-.085+.061*cs*s*motion
+   arm.rotation.z=s*(.107+.027*motion*(1-sn*sn))
+   fore.rotation.x=.245+motion*(.215+.17*tilt)-.13*turn-.045*s*cs*motion
+   fore.rotation.y=-s*(.17+.08*Math.max(0,cs*s)*motion)
   }
   if(root.visible)castFootprint(slope)
  }
@@ -634,19 +680,35 @@ function study8(model){
    const a=2*PI*k/n
    const serration=.035*sin(7*a)+.023*cos(11*a)+.012*sin(31*a)
    const radius=1.03+serration-.27*t+.027*sin(2*a+9*t)*(1-t)
-   const lip=11.1-1.74*sin(a)+.57*sin(a*3)+.39*sin(a*8)+.22*cos(37*a)
+   const lip=10.85-2.06*sin(a)+.85*sin(a*3)+.46*sin(a*8)+.21*cos(37*a)
+    +.61*Math.max(0,cos(12*a+.6*sin(3*a)))**6
    return [cos(a)*19*radius,lip*t-.08,sin(a)*11.2*radius]
   }
   tuff9(n,ring)
   grid3(n,8,(k,j)=>{
    const [x,y,z]=ring(k,1),t=1-j/8
-   return [x*t,8.34+(y-8.34)*t**3,z*t,j<2?0x507a36:0x64923c,.94+t*.16*sin(5*k+j)]
+   const a=2*PI*k/n,flute=sin(14*a+t*1.5)*.19+.11*cos(27*a+t)
+   const basin=7.35+(y-7.35)*t**2.43+t*(1-t)*flute*2
+   const sunrise=.84+(.29*cos(a+.2)+.16*sin(6*a+t)+flute)*t+.21*sin(6*t+2*cos(a))*t
+   return [x*t,basin,z*t,j===0?0x848745:j<3?0x7a913b:j<6?0x617f39:0x749547,
+    .68+t*(sunrise-.57)]
   },false,1)
   // A shallow marine shelf undercuts the dark tuff at the exposed edges.
   grid3(29,18,(x,z)=>[(x-14.5)*6,-.47+.054*sin(x*2.7+z),z*4-56,0x206789,.75+.21*sin(x*.8-z*.45)],false,21)
+  // Shallows and broken whitewater meet the cliff at its actual footprint.
+  // Fold the inshore edge below the water surface between breaking waves.
+  const wash=gl?168:92
+  grid3(wash,5,(i,j)=>{
+   const a=2*PI*i/wash,[x,,z]=ring(i*n/wash,0)
+   const breaker=.51+.27*cos(18*a)+.15*sin(27*a)+.14*cos(37*a)
+   const w=[-.012,.011,.034,.056,.135,.25][j]*(.7+breaker*.8)
+   const y=[-.37,-.075,-.16,-.21,-.32,-.57][j]-.44*(1-breaker)
+   const c=[0x549496,0xdaede3,0x9dc7c6,0x57939b,0x317588,0x305571][j]
+   return [x*(1+w),y,z*(1+w),c,.68+.41*breaker]
+  },true)
   for(let j=0;j<90;j++){
    const a=2*PI*j/89,b=ring(j*n/89,0)
-   box(0xeff9ed,b[0]*1.075,-.346,b[2]*1.097,.2+.37*abs(sin(j*5.42)),.035,.084,null,true,0,a)
+   box(0xeff9ed,b[0]*1.104,-.132,b[2]*1.13,.2+.37*abs(sin(j*5.42)),.035,.084,null,true,0,a)
   }
   return true
  }
@@ -656,15 +718,15 @@ function study8(model){
 // Irregular, gently dipping beds of weathered tuff on the sea cliff.
 // The bedding lines reuse the sampled cliff edges, not floating ribbons.
 function tuff9(n,ring){
- const {sin,cos,PI}=Math,rows=gl?29:14
+ const {sin,cos,PI}=Math,rows=gl?25:12
  grid3(n,rows,(k,j)=>{
   const a=2*PI*k/n,t=j/rows
   const b=t+t*(1-t)*(.064*sin(3*a+.42*t)+.044*cos(a*7+4*t))
   const p=ring(k,b)
   const ledge=1+(1-t)*(.012*cos(j*1.71)+.009*sin(17*a+.19*j))
   const wet=.64+.36*Math.min(1,t*6)
-  const light=wet*(.84+.13*cos(39*a)+.1*sin(j*17+sin(4*a))+.09*cos(5*j))
-  return [p[0]*ledge,p[1],p[2]*ledge,j===rows?0x537637:j%5===1?0x6c5d4c:0x827467,light]
+  const light=wet*(.84+.2*cos(a-.4)-.26*Math.max(0,cos(24*a+1.4*t))**4+.13*cos(39*a)+.1*sin(j*17+sin(4*a))+.09*cos(5*j))
+  return [p[0]*ledge,p[1]-.52*(1-t)**5,p[2]*ledge,j===rows?0x537637:j%5===1?0x6c5d4c:0x827467,light]
  },false,15)
 }
 
