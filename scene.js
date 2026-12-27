@@ -110,7 +110,7 @@ function riverSurface(){
   color.setXYZ(k,value.r,value.g,value.b)
  }
  waves24(lake)
- // Short, foreshortened highlights break up the reflections on the water.
+ // KW-X5. Short, foreshortened highlights break up the reflections on the water.
  const P=[],C=[],I=[],tint=new T.Color()
  for(let j=0;j<(gl?134:47);j++){
   const z=8+(j*14.711)%53,x=curve(z)+(j%2?1:-1)*(4.61+7.2*Math.abs(Math.sin(j*15.32)))
@@ -133,6 +133,7 @@ function riverSurface(){
   I.push(q,q+1,q+2,q+2,q+3,q)
  }
  facets(P,C,I,true)
+ sc.userData.glintsX5={strips:I.length/6,triangles:I.length/3}
 }
 // A lofted stone walkway or elevated waterside timber boardwalk.
 function hikingPath(){
@@ -816,6 +817,8 @@ function bakeRiverW6(o,amount){
  }
 }
 function daylight221(groups){
+ // KW-X5. Capture only the static objects before adding tokens and UI.
+ bankX5(groups)
  const N=192,tops=new Float32Array(N*N).fill(-100),tint=new T.Color()
  for(const {lit,arr} of groups.values())if(!lit){
   for(const [tr] of arr){
