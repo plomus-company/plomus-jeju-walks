@@ -1099,7 +1099,7 @@ function bench6(course,runs=1){
    const stable=valid.filter(a=>!a.sparse).sort((a,b)=>a.fps-b.fps)
    const complete=stable.length===runs&&whole.continuous
    const r=stable[Math.floor(stable.length/2)]||valid[0]
-   report8={meter:'KW-M1',webPatch:'X6',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
+   report8={meter:'KW-M1',webPatch:'W8',automatedBrowser:navigator.webdriver===true,attemptId,startedAtMs:wallStart,capturedAtMs:Date.now(),whole,build:'KW3.0-RC2',rendererBuild:'KW2.5-RC3',navigation:'3.0-RC1',requestedRuns:runs,measurement:'render-loop',deviceClaim:/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)&&/Mobile/.test(navigator.userAgent)?'Android phone':'other',pixelRatio:devicePixelRatio,view:'first-person',steady:steady22,startup:loadSummaryM1(),validRuns:stable.length,complete,atLeast30:complete&&whole.fps>=30&&valid.every(a=>a.fps>=30),atLeast60:complete&&whole.fps>=60&&valid.every(a=>a.fps>=60),region:D.slug,course,place:field6[course].name,engine:gl?'WebGL2':'CPU',size,window:[innerWidth,innerHeight],quality,climate:[...climate8],durationMs,history,
     minFps:complete?stable[0].fps:null,slowFrames:valid.reduce((n,r)=>n+r.over50ms,0),
     endToStartFpsRatio:complete&&runs>=6?valid.slice(-3).reduce((n,r)=>n+r.fps,0)/valid.slice(0,3).reduce((n,r)=>n+r.fps,0):null,
     platform:/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':/Macintosh/.test(navigator.userAgent)?'Mac':/Linux/.test(navigator.userAgent)?'Linux':'Other',
@@ -1990,7 +1990,7 @@ function fieldMeterW6(){
   const segments=intervals.slice(0,Math.min(180,Math.floor(durationMs/10000)+1))
   const manualMs=segments.reduce((a,s)=>a+s.manualMs,0),manualFrames=segments.reduce((a,s)=>a+s.manualFrames,0)
   const manualFps=manualMs>0?manualFrames*1000/manualMs:null
-  report={measurement:'actual-walk',webPatch:'X6',...source,complete,reason,durationMs,wallMs,
+  report={measurement:'actual-walk',webPatch:'W8',...source,complete,reason,durationMs,wallMs,
      startedAtMs:startWall,capturedAtMs:startWall+wallMs,platform:/iPhone/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'other',
      startup:typeof loadSummaryM1==='function'?loadSummaryM1():null,
      draws:all,movingMs:moved,maxDrawGapMs:maxGap,manualMs,manualFrames,manualFps,segments,

@@ -395,7 +395,8 @@ function besidePath(){
   }
  }
  if(waterway){
-  if(coast&&site.model!=='bridge'&&!night){skiff(12,2,1.04);skiff(-15,9,.77);skiff(17,32,1.22)}
+  if(site.model==='falls')skiff(17,32,1.22)
+  else if(coast&&site.model!=='bridge'&&!night){skiff(12,2,1.04);skiff(-15,9,.77);skiff(17,32,1.22)}
   if(coast&&site.model!=='bridge')for(let j=0;j<13;j++)sculptRock((j%2?1:-1)*(10+R()*13),-.85,R()*59,1+R()*2.7,.77+R()*2,2.3,0x595750)
   if(!coast&&place!=='ship'){
    for(let s of [-1,1]){
@@ -600,73 +601,235 @@ function tuff9(n,ring){
  },false,15)
 }
 
-// A folded cliff face with a damp channel under the lip. Separate stream
-// strips widen on descent and meet the spray ring on the sea surface.
+// W8. The local Jeongbang Waterfall 01 reference (Abasaa) shows a
+// second, finer chute left of the plunge and a deeply undercut right bank.
+// All coordinates are authored for the existing boardwalk and photo lens.
 function jeongbangH2(){
- const {sin,cos,abs}=Math
- const W=gl&&budget.tier>0?112:64
- const ledge=x=>11.13+.49*sin(x*.67)+.43*sin(x*2.2)+.21*cos(7*x)-.63*Math.exp(-x*x)
- const rock=(k,j)=>{
-  const u=(k/W-.5)*37,t=j/20,x=u+.27*sin(t*4+u*.7)
-  const fold=.64*sin(u*1.87+t*1.21)+.42*cos(3.65*u+t*2)+.21*sin(9*u+3*t)
-  const wet=Math.exp(-.39*x*x)
-  const step=.39*cos(t*19+.37*u)+.22*sin(6.8*t-1.2*u)
-  const z=1.33+fold+step-.92*wet+1.18*(1-t)**3
-  const y=-.91+(ledge(u)+.91)*t+.18*sin(5*u+7*t)*t*(1-t)
-  return [x,y,z,j===20?0x526236:j>16&&fold>.27?0x56633f:0x857e73,
-    (.78+.2*fold+.14*step+.13*cos(u*13+t*22))*(1-.68*wet)]
+ const {sin,cos,abs,exp,sqrt}=Math,detail=gl&&budget.tier>0
+ let state=18809
+ const rnd=()=>((state=state*16807%2147483647)/2147483647)
+ const W=detail?112:70,H=detail?20:17
+ const spread=k=>{const u=2*k/W-1;return 11*u+35*u*u*u}
+ function crest(x){
+  const outer=Math.max(0,abs(x)-13)
+  return Math.max(.18,11.06+.75*exp(-.4*x*x)+1.62*Math.tanh(x*.35)+.51*sin(.81*x)+.28*sin(3.31*x)
+   +.96*cos(x*.18+.4)-.87*exp(-x*x)-.066*outer**1.39)
  }
- grid3(W,20,rock,false,15).castShadow=true
+ function face(x,t){
+  const out=Math.max(0,abs(x)-10),wall=1-exp(-.22*x*x)
+  const fracture=.59*sin(2.21*x+.56*t)+.29*cos(4.78*x+1.24*t)+.17*sin(x*7.95+2*t)
+  const brow=(x>0?1.65:.55)*Math.tanh((t-.57)*12+.88*sin(x*1.5))
+  return .56-.65*sin(.54*x)-out*.49+
+   wall*(1.03+fracture+brow+.38*sin(19.7*t+.54*x)+.19*cos(38*t-.92*x))
+   +.87*t**7+1.1*(1-t)**5
+ }
+ function wall(k,j){
+  const u=spread(k),t=j/H
+  const x=u+(.14*sin(t*6+u*.7)+.23*sin(6*u))*4*t*(1-t)
+  const y=-1.12+(crest(u)+1.12)*t+.23*sin(2.7*u+4*t)*4*t*(1-t)
+  const z=face(u,t),crack=Math.max(0,cos(5.32*u+.35*t))**5
+  const damp=exp(-.19*(x+.4)**2)
+  const recess=Math.max(0,1-abs(.51-t)*13)
+  const shade=(.89+.14*cos(1.49*u+.45*t)+.17*sin(j*9+.41*u)-.4*crack)*
+    (1-.67*damp)*(1-.51*recess)*Math.min(1,.56+t*2)
+  const tint=j===H?0x455834:j>H-4&&sin(1.21*u)>.4?0x636947:
+   damp>.53?0x465159:sin(.59*u-1.7*t)>.33?0x908779:0x646a6d
+  return [x,y,z,tint,shade]
+ }
+ const crag=grid3(W,H,wall,false,15)
+ crag.castShadow=true
+ // Map across the cliff instead of stretching the atlas around each fold.
+ const {uv,position}=crag.geometry.attributes
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+  uv.setXY(i,.29*x+.05*z,.31*y+.033*x-.035*z)
+ }
  grid3(W,3,(k,j)=>{
-  const [x,y,z]=rock(k,20)
-  return [x,y+.35*j,z-2*j,0x566432,.84+.18*sin(5*x+j)]
+  const [x,y,z]=wall(k,H)
+  return [x,y+.39*j*(1-.6*sin(x*.81)),z-2.2*j,0x475b31,.88+.19*sin(5*x+j)]
  },false,1)
- for(let i=0;i<52;i++){
-  const x=sin(i*2.4)*16.5
-  ball(i%3?0x475934:0x607336,x,ledge(x)-.15,.6+sin(i),1.03,.5+.36*cos(i),1.15)
-  if(abs(x)>2.4)ball(i%2?0x4a4c4a:0x686459,x,-.21+.25*cos(i),3.56+1.31*sin(i*17),.72+.4*sin(i),.49+.52*abs(cos(i)),.88)
- }
+
+ // Slipped rock slabs and broken blocks with independently tilted caps.
+ // Single shared material and indexed mesh for both ledges and shore.
  const P=[],I=[],C=[],tint=new T.Color()
- const strands=gl&&budget.tier>0?32:20
- for(let i=0;i<strands;i++){
-  const u=i/(strands-1)-.5,off=P.length/3
-  for(let j=0;j<=18;j++){
-   const t=j/18,a=sin(i*3.63+j*.65)
-   const x=.38+u*(1.26+t*t*1.01)+.083*sin(3*t+i*.4)+.047*a
-   const z=1.93+1.96*Math.sqrt(t)+.21*sin(3*i)+.13*a
-   const y=11.21-11.59*t+.09*cos(i*2.4)
-   const w=(.96+.32*sin(i*6.31+j*.91)+1.08*t)/strands
-   tint.set(i%4?0xe4f2ef:0xb0ced3).multiplyScalar(.77+.18*a+.03*cos(i*12))
-   P.push(x-w,y,z,x+w,y,z+.018)
-   C.push(tint.r*.67,tint.g*.72,tint.b*.79,tint.r,tint.g,tint.b)
-   const id=off+j*2
-   if(j)I.push(id-2,id-1,id,id,id-1,id+1)
+ function block(x,y,z,w,h,d,colour){
+  const at=P.length/3,tilt=(rnd()-.5)*.76,skew=(rnd()-.5)*.67,angle=rnd()
+  for(let k=0;k<6;k++){
+   const a=k*pi/3+angle,dx=sin(a)*(.76+.31*rnd()),dz=cos(a)*(.77+.3*rnd())
+   const slope=tilt*dx+skew*dz
+   for(let side=0;side<=1;side++){
+    const s=side?.59+.39*rnd():1
+    P.push(x+w*(s*dx+side*tilt*.6),y+h*(slope*.48+(side?.83:-.87)+.16*rnd()),z+d*(s*dz+side*skew*.48))
+    tint.set(colour).multiplyScalar((side?1.22:.54)*(.72+.43*rnd()))
+    C.push(tint.r,tint.g,tint.b)
+   }
+   const l=at+2*k,r=at+2*((k+1)%6)
+   I.push(l,r,l+1,l+1,r,r+1)
+  }
+  for(let k=1;k<5;k++)I.push(at+1,at+2*k+1,at+2*k+3,at,at+2*k+2,at+2*k)
+ }
+ for(const side of [-1,1]){
+  for(let i=0;i<20;i++){
+   const x=side*((side>0?1.82:3.08)+i*.68),wide=.82+.92*rnd()
+   const slope=Math.min(1,(abs(x)-1.6)/4)
+   const h=.45+rnd()*1.12*slope
+   block(x,h*.39-.16,2.22+2.32*rnd(),wide,h,.76+.88*rnd(),i%3?0x44484c:0x6e685f)
+   if(i<10){
+    block(x+.16*side,-.27,4.65+2.05*rnd(),.38+.67*rnd(),.36+.6*rnd(),.64,0x343d42)
+    const t=.58+.19*rnd()
+    block(x,(crest(x)+1.12)*t-1.12,face(x,t)-.52,.77+.68*rnd(),.43+.87*rnd(),1.09,side>0?0x857f73:0x616568)
+   }
   }
  }
- // One reusable mesh. Only the horizontal positions of the stream move.
- const flow=facets(P,C,I,true)
- delete flow.userData.surface // Keep the animated stream out of static ground merging.
- flow.geometry.boundingSphere.radius+=.1
- sc.userData.cascadeH2={flow,origin:flow.geometry.attributes.position.array.slice(),still:false}
- for(let j=0;j<34;j++){
-  const a=j*2.4,r=.28+.89*abs(sin(j))
-  ball(j%3?0xb9d7d3:0xe5ede7,.29+1.34*sin(a)*r,-.34+.27*abs(cos(j)),4.05+r*cos(a),.46,.23+.15*sin(j*13),.45,null,true)
+ facets(P,C,I,false,15).castShadow=true
+ // Root the foliage in the stepped cliff rather than a line of balls.
+ for(let i=1;i<W;i++){
+  const [x,y,z]=wall(i,H)
+  if(abs(x)<1.32||abs(x+1.73)<.29||abs(x)>31)continue
+  const w=1.4+1.6*rnd()+abs(x)*.089
+  canopy(x,y+.26,z-.31,w,w*(.52+.47*rnd()),0,i%2)
+  if(i%3===0)canopy(x,y+.79,z-1.13,w*1.49,w*.91,0,i%2)
  }
- grid3(48,5,(i,j)=>{
-  const a=i*pi/24,r=.33+.49*j+.19*sin(17*a+j)
-  return [.31+1.33*r*sin(a),-.318-.048*j+.067*cos(16*a),4.1+r*cos(a),j<2?0xc0d6cb:0x6fa7a5,.74+.25*cos(9*a+j)]
+ // Bind groups of creepers to the same shelf. Small trailing leaves
+ // break the outline; the coarse stems stay readable from the path.
+ const vines=[],veins=[],leafRGB=[]
+ for(const [x,t,b] of [[-7,.68,2.2],[-5.3,.85,2.45],[-3.61,.98,1.62],
+  [1.6,.96,1.24],[2.1,.43,.91],[5.8,.52,1.6],[-4.8,.24,1.6],[7.1,.35,1.7],[3.3,.33,2.4],[4.95,.34,2.25],[-8,.33,2.8]]){
+  const head=(crest(x)+1.12)*t-1.21
+  for(let j=0;j<8;j++){
+   const u=x+sin(2.4*j)*b*.32,q=t-j*.018
+   const y=head-j*.123+.29*sin(j*1.61),z=face(u,q)+.36
+   canopy(u,y,z,b*(.91-j*.082),b*(.63+.26*rnd()),0,j%2)
+   if(j%2)continue
+   const n=vines.length/3
+   for(let k=0;k<5;k++){
+    const w=.062*(1-.21*k),cx=u+.09*sin(3.9*j+k),dy=.38*b*k/4
+    vines.push(cx-w,y-dy,z+.027*k,cx+w,y-dy,z+.027*k)
+    leafRGB.push(.072,.11,.021,.119,.17,.032)
+    const p=n+2*k
+    if(k)veins.push(p-2,p-1,p,p,p-1,p+1)
+   }
+  }
+ }
+ facets(vines,leafRGB,veins)
+ // A narrow chute, a main plunge and separate strings of droplets.
+ // Centre lines follow horizontal momentum and quadratic vertical fall.
+ const verts=[],faces=[],rgb=[],strands=detail?33:22,rows=18
+ for(let i=0;i<strands;i++){
+  const thin=i<4,u=thin?i/3-.5:(i-4)/(strands-5)-.5
+  const off=verts.length/3,lip=thin?10.65:11.45,origin=thin?-1.59:.42
+  const width=thin?.047:1.36/(strands-4),sep=.6+.48*rnd(),dz=.6*rnd()
+  for(let j=0;j<=rows;j++){
+   const t=j/rows,fall=sqrt(t),edge=abs(u)*2
+   const x=origin-(thin?.53:.31)*fall+u*(thin?.22+t*.22:.89+1.34*t)
+    +(.02+.053*t)*sin(i*2.22+j*.87)
+   const z=(thin?1.89:1.44)+(thin?1.94:2.67)*fall+dz+.11*cos(2*i+j*.46)
+   const y=lip-(lip+.49)*t+.05*sin(i*3.18)
+   const broken=thin||edge>.67
+   const w=width*sep*(.92+t)*(1+.57*sin(i*2.1+j*1.44))
+   tint.set(i%4?0xe9f8fc:0x87b2c4).multiplyScalar(.46+.58*rnd())
+   verts.push(x-w,y,z,x+w,y,z+.028)
+   rgb.push(tint.r,tint.g,tint.b,tint.r*.64,tint.g*.71,tint.b*.79)
+   const k=off+j*2
+   if(j&&!(broken&&j>5&&rnd()<.14))faces.push(k-2,k-1,k,k,k-1,k+1)
+  }
+ }
+ // A continuous, aerated core shows between separated falling ribbons.
+ for(let i=0;i<5;i++){
+  const off=verts.length/3
+  for(let j=0;j<=rows;j++){
+   const t=j/rows,u=(i-2)*.19
+   const x=.39-.31*sqrt(t)+u*(1.03+t*1.06)+.042*sin(6.7*i+4.2*j)
+   const y=11.44-11.89*t,z=1.58+2.25*sqrt(t)+.06*cos(i+j),w=.141*(1+t*.72)
+   verts.push(x-w,y,z,x+w,y,z-.06)
+   tint.set(i===0||i===4?0x668291:0xa7c7ca).multiplyScalar(.58+.41*rnd())
+   rgb.push(tint.r,tint.g,tint.b,tint.r*.68,tint.g*.71,tint.b*.73)
+   const k=off+j*2
+   if(j)faces.push(k-2,k-1,k,k,k-1,k+1)
+  }
+ }
+ const start=verts.length,particles=detail?298:174
+ for(let i=0;i<particles;i++){
+  const k=verts.length/3
+  verts.push(0,0,0,0,0,0,0,0,0,0,0,0)
+  for(let j=0;j<4;j++)rgb.push(.79,.93,.96)
+  faces.push(k,k+1,k+2,k+2,k+3,k)
+ }
+ const flow=facets(verts,rgb,faces,true)
+ delete flow.userData.surface
+ const attr=flow.geometry.attributes.position
+ attr.setUsage(T.DynamicDrawUsage)
+ // Reuse the basalt tile's irregular luma as streaks. A square-root
+ // descent parameter makes the texture accelerate away from the lip.
+ const uvFlow=new T.BufferAttribute(new Float32Array(attr.count*2),2).setUsage(T.DynamicDrawUsage)
+ const speeds=new Float32Array(start/6)
+ for(let k=0;k<start/6;k++){
+  const d=Math.max(0,1-attr.getY(k*2)/11.45)
+  const u=attr.getX(k*2)*.76+.47*attr.getZ(k*2)
+  const v=speeds[k]=-sqrt(d)*4.5
+  uvFlow.setXY(2*k,u,v)
+  uvFlow.setXY(2*k+1,u+.76*(attr.getX(k*2+1)-attr.getX(k*2)),v)
+ }
+ flow.geometry.setAttribute('uv',uvFlow)
+ stampMaterial(flow.material,5)
+ flow.geometry.boundingSphere.radius+=3
+ sc.userData.cascadeH2={flow,uvFlow,speeds,origin:attr.array.slice(0,start),still:false}
+ cascadeFrameH2(0)
+ // Ragged foam sheets fan out across the X5 water. No transparent layers.
+ const surf=grid3(60,6,(i,j)=>{
+  const a=i*pi/30,r=(.32+.48*j)*(.89+.16*cos(a*7+j*.35)+.094*sin(13*a+j))
+  return [.08+1.36*r*sin(a),-.04-.09*j+.077*cos(15*a+j*2),4.38+r*cos(a),
+   [0xf7f9eb,0xc4dfdc,0x78b6b8,0x4d8d95,0xafdbcb,0x527f89,0x457482][j],.73+.26*cos(7*a+j)]
  },true)
+ planarUV(surf.geometry,0,.29);stampMaterial(surf.material,5)
+ // Irregular flecks follow the outward impact waves, hugging the surface.
+ const foam=[],idx=[],foamC=[]
+ for(let i=0;i<(detail?250:152);i++){
+  const a=i*2.4,r=.54+2.69*rnd(),x=1.26*r*sin(a),z=4.47+r*cos(a)
+  const h=.018-.131*r+.114*rnd(),w=.05+.23*rnd(),k=foam.length/3
+  foam.push(x-w,h,z,x,h+.09*rnd(),z-.12,x+w,h-.02,z+.04,x+.06,h,z+.08)
+  for(let j=0;j<4;j++)foamC.push(.67,.83,.79)
+  idx.push(k,k+1,k+2,k+2,k+3,k)
+ }
+ facets(foam,foamC,idx,true)
+ // Seed the existing low-cost reflection strip with the pale plunge.
+ const bank=sc.userData.bankX5
+ if(bank)for(let j=0;j<44;j++){
+  const d=1-j/44,reach=2+Math.round(2*d)
+  for(let i=-reach;i<=reach;i++){
+   const p=4*(j*256+129+i),v=97+Math.round(rnd()*33)
+   bank.data.set([v-13,v,v+7,Math.round((1-.4*abs(i)/reach)*185)],p)
+  }
+ }
 }
 function cascadeFrameH2(time){
  const stream=sc.userData.cascadeH2
  if(!stream||stream.still&&steady22)return
- const p=stream.flow.geometry.attributes.position,base=stream.origin
- for(let i=0;i<p.count;i+=2){
-  const q=i*3,t=1-base[q+1]/11.3
-  const drift=steady22?0:.073*t*Math.sin(21*t-4.6*time+base[q]*3.2)
-  p.array[q]=base[q]+drift
-  p.array[q+3]=base[q+3]+drift
+ const p=stream.flow.geometry.attributes.position,d=p.array,base=stream.origin
+ const clockW8=steady22?0:time
+ const {uvFlow,speeds}=stream,offset=(clockW8*2.28)%1
+ for(let q=0,k=0;q<base.length;q+=6,k++){
+  uvFlow.array[4*k+1]=uvFlow.array[4*k+3]=speeds[k]+offset
+  const t=Math.max(0,1-base[q+1]/11.45)
+  const drift=steady22?0:.083*t*Math.sin(24*Math.sqrt(t)-8.1*clockW8+base[q]*3.2)
+  d[q]=base[q]+drift;d[q+3]=base[q+3]+drift
  }
+ for(let i=0,k=base.length;k<d.length;k+=12,i++){
+  const f=(i*.618034+clockW8*(.83+.11*(i%5)))%1
+  const a=i*2.39996,s=Math.sin(a),c=Math.cos(a)
+  let x,y,z,w,h
+  if(i%3!==0){
+   const r=.57+(1.74+.59*c)*f
+   x=s*r;y=-.046+f*(1-f)*(2.85+1.94*c);z=4.52+c*r*.85
+   w=.017+.025*(1-f);h=w*1.33
+  }else{
+   x=.38-.35*f+s*(.39+.64*f);y=10.87-11.4*f*f;z=2.35+2.88*f+.11*c
+   w=.015+.012*f;h=.024+.084*f
+  }
+  d[k]=x-w;d[k+1]=y;d[k+2]=z;d[k+3]=x;d[k+4]=y+h;d[k+5]=z
+  d[k+6]=x+w;d[k+7]=y;d[k+8]=z;d[k+9]=x;d[k+10]=y-h;d[k+11]=z
+ }
+ uvFlow.clearUpdateRanges();uvFlow.addUpdateRange(0,speeds.length*4);uvFlow.needsUpdate=true
  p.needsUpdate=true
  stream.still=steady22
 }
